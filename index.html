@@ -1,0 +1,463 @@
+<!--
+Namma Kudla - Travel Blog
+Single-file prototype (HTML / CSS / JS)
+Features implemented:
+- Home, Blog list, Single post view
+- Destinations list + destination page
+- Guides listing + guide profile pages
+- Create Post (client-side - Bloggers simulated)
+- Search and Filter (by keyword / category / destination)
+- Comments (stored in localStorage)
+- Newsletter subscription (localStorage)
+- Dashboard overview with simple Chart.js chart (CDN)
+- Responsive layout and accessible components
+- Map (OpenStreetMap iframe for sample locations)
+
+How to use:
+- Save this file as index.html and open in any browser.
+- No backend required; data persists in localStorage.
+- To reset demo data open DevTools -> Application -> Local Storage -> Clear.
+
+If you want separate files (styles.css, script.js) or additional features (auth, file uploads, server-side), tell me and I'll split and extend.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Namma Kudla — Travel Blog</title>
+  <meta name="description" content="Namma Kudla travel blog — guides, stories, photos and tips for exploring Kudla (Mangalore)" />
+
+  <!-- External libs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
+  
+  <style>
+    :root{
+      --bg:#0f1724; /* deep navy */
+      --card:#0b1220;
+      --accent:#ff7a59; /* coral */
+      --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.03);
+      --radius:14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071022 0%, #07132a 60%);color:#e6eef6}
+    a{color:inherit;text-decoration:none}
+
+    /* Layout */
+    .container{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#ffb86b);display:flex;align-items:center;justify-content:center;font-weight:700;color:#071022}
+    nav{display:flex;gap:12px;align-items:center}
+    nav a{padding:8px 12px;border-radius:10px;color:var(--muted);font-weight:600}
+    nav a.active, nav a:hover{background:var(--glass);color:var(--accent)}
+
+    /* Banner */
+    .banner{margin-top:18px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:16px;padding:20px;display:grid;grid-template-columns:1fr 320px;gap:18px}
+    .hero h1{margin:6px 0 6px;font-size:28px}
+    .hero p{color:var(--muted);margin:0 0 12px}
+    .cta{display:flex;gap:8px}
+    .btn{background:var(--accent);color:#071022;padding:10px 12px;border-radius:10px;font-weight:700;border:none;cursor:pointer}
+    .btn.secondary{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04)}
+
+    /* Cards */
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:12px}
+    .featured-list{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .post-card{display:flex;gap:12px;align-items:flex-start}
+    .post-thumb{width:140px;height:100px;border-radius:10px;object-fit:cover;background:#0b1220}
+    .post-meta{font-size:13px;color:var(--muted)}
+
+    /* Main layout */
+    main{display:grid;grid-template-columns: 1fr 320px;gap:18px;margin-top:18px}
+    .list{display:grid;gap:12px}
+    aside .card{position:sticky;top:18px}
+
+    /* Blog post */
+    .post-body img{max-width:100%;border-radius:10px}
+    .tags{display:flex;gap:8px;flex-wrap:wrap}
+    .tag{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:8px;color:var(--muted);font-weight:600;font-size:13px}
+
+    /* Search */
+    .search{display:flex;gap:8px;margin-bottom:10px}
+    .search input{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+    /* Guides */
+    .guide{display:flex;gap:12px;align-items:center}
+    .guide .avatar{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#8fd3ff, #84fab0);display:flex;align-items:center;justify-content:center;color:#052b3b;font-weight:800}
+
+    /* Footer */
+    footer{margin-top:28px;padding:20px;border-radius:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+
+    /* Responsive */
+    @media (max-width:980px){
+      .banner{grid-template-columns:1fr}
+      main{grid-template-columns:1fr}
+      .featured-list{grid-template-columns:1fr}
+    }
+
+    @media (max-width:520px){
+      .logo{width:44px;height:44px}
+      .brand span{display:none}
+      header{flex-direction:column;align-items:flex-start}
+      nav{flex-wrap:wrap}
+    }
+
+    /* small utilities */
+    .muted{color:var(--muted)}
+    .center{display:flex;align-items:center;justify-content:center}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    @media (max-width:720px){.grid-3{grid-template-columns:repeat(1,1fr)}}
+
+    /* Comments */
+    .comment{border-top:1px solid rgba(255,255,255,0.02);padding:10px 0}
+    .comment strong{font-size:14px}
+
+  </style>
+</head>
+<body>
+  <div class="container" id="app">
+    <header>
+      <div class="brand">
+        <div class="logo">NK</div>
+        <div>
+          <div style="font-weight:800">Namma Kudla</div>
+          <div class="muted" style="font-size:13px">Travel blog • Stories, guides & tips</div>
+        </div>
+      </div>
+
+      <nav id="main-nav">
+        <a href="#home" class="nav-link active">Home</a>
+        <a href="#blog" class="nav-link">Blog</a>
+        <a href="#destinations" class="nav-link">Destinations</a>
+        <a href="#guides" class="nav-link">Guides</a>
+        <a href="#dashboard" class="nav-link">Dashboard</a>
+      </nav>
+    </header>
+
+    <!-- Banner -->
+    <section class="banner" id="banner">
+      <div class="hero">
+        <h1>Welcome to <span style="color:var(--accent)">Namma Kudla</span></h1>
+        <p>Explore Kudla's coastal charm, vibrant culture, cuisine and hidden gems — travel stories, practical guides and local experts.</p>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="navigate('#blog')">Read Stories</button>
+          <button class="btn secondary" onclick="navigate('#guides')">Meet Guides</button>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:12px;flex-wrap:wrap">
+          <div class="card" style="flex:1;min-width:240px">
+            <strong>Featured: Panambur Sunrise</strong>
+            <div class="muted" style="margin-top:6px">A sunrise walk, local eats and photography tips.</div>
+          </div>
+          <div class="card" style="width:260px">
+            <strong>Popular Destination</strong>
+            <div class="muted" style="margin-top:6px">St. Aloysius Chapel & Kudla's shoreline</div>
+          </div>
+        </div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3 style="margin:0 0 8px">Subscribe to newsletter</h3>
+          <p class="muted" style="margin:0 0 8px">Get local tips & new stories in your inbox.</p>
+          <div style="display:flex;gap:8px">
+            <input id="newsletter-email" placeholder="your@email.com" style="flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit">
+            <button class="btn" onclick="subscribeNews()">Subscribe</button>
+          </div>
+          <div id="newsletter-msg" class="muted" style="margin-top:8px;font-size:13px"></div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px">Quick Filters</h4>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="tag" onclick="setFilter('All')">All</button>
+            <button class="tag" onclick="setFilter('Beaches')">Beaches</button>
+            <button class="tag" onclick="setFilter('Food')">Food</button>
+            <button class="tag" onclick="setFilter('Culture')">Culture</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    
+    <main id="main-content">
+      <!-- dynamic content injected here by JS -->
+    </main>
+
+    <footer>
+      <div>© <span id="year"></span> Namma Kudla • Built with ❤️</div>
+      <div class="muted">Made for travellers • Client-side demo</div>
+    </footer>
+  </div>
+
+  <script>
+    // --- Demo data ---
+    const demoPosts = [
+      {
+        id:'p1',title:'Panambur Sunrise: A Photographers Guide',author:'Arjun',date:'2025-10-02',category:'Beaches',destination:'Panambur',excerpt:'Early-morning light, soft sands and freshly made neer dosa.',
+        content:`<p>Panambur welcomes you with a horizon that seems to go on forever. I woke up at 5 AM and walked along the shore...</p><img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=60" alt="Panambur sunrise">`,
+        tags:['Beaches','Photography']
+      },
+      {
+        id:'p2',title:'Hidden Food Gems of Kudla',author:'Maya',date:'2025-08-15',category:'Food',destination:'City Center',excerpt:'A food trail through local alleys and fish market flavours.',
+        content:`<p>Kudla's food is a blend of Konkani, Tulu and coastal flavours. From ghee roast to mutton sukka...</p><img src="https://images.unsplash.com/photo-1543353071-087092ec393a?w=1200&q=60" alt="street food">`,
+        tags:['Food','Local']
+      },
+      {
+        id:'p3',title:'A Walk Through Chapel: St. Aloysius',author:'Leela',date:'2025-06-20',category:'Culture',destination:'City Center',excerpt:'Baroque paintings and quiet corners — history on every wall.',
+        content:`<p>The chapel is a jewel, painted ceilings and stories of missionaries. Tips for visitors include times and respectful attire...</p><img src="https://images.unsplash.com/photo-1528039122154-660e16b17b00?w=1200&q=60" alt="chapel">`,
+        tags:['Culture','History']
+      }
+    ];
+
+    const demoGuides = [
+      {id:'g1',name:'Ravi Kumar',bio:'Local guide with 10+ years experience leading cultural and food walks.',expertise:['Food','Culture'],email:'ravi@kudla.example',social:{instagram:'#',facebook:'#'},posts:['p2']},
+      {id:'g2',name:'Fatima B',bio:'Nature and sunrise walks specialist, love showing birding spots.',expertise:['Beaches','Nature'],email:'fatima@kudla.example',social:{instagram:'#',facebook:'#'},posts:['p1']}
+    ];
+
+    // --- State ---
+    let state = {
+      posts: [],
+      guides: [],
+      filter:'All',
+      query:'',
+      route: window.location.hash || '#home'
+    };
+
+    // --- Utilities ---
+    function saveState(){
+      localStorage.setItem('nk_posts', JSON.stringify(state.posts));
+      localStorage.setItem('nk_guides', JSON.stringify(state.guides));
+    }
+    function loadState(){
+      const posts = JSON.parse(localStorage.getItem('nk_posts'));
+      const guides = JSON.parse(localStorage.getItem('nk_guides'));
+      state.posts = posts && posts.length?posts:demoPosts;
+      state.guides = guides && guides.length?guides:demoGuides;
+    }
+
+    // --- Navigation ---
+    function navigate(hash){
+      window.location.hash = hash;
+    }
+    window.addEventListener('hashchange', ()=>{state.route = window.location.hash || '#home';render();highlightNav();});
+
+    function highlightNav(){
+      document.querySelectorAll('.nav-link').forEach(a=>{a.classList.toggle('active', a.getAttribute('href')===state.route)});
+    }
+
+    // --- Renderers ---
+    function render(){
+      loadState();
+      const main = document.getElementById('main-content');
+      const route = state.route.replace('#','') || 'home';
+      if(route==='home') main.innerHTML = renderHome();
+      else if(route==='blog') main.innerHTML = renderBlogList();
+      else if(route.startsWith('post')) {
+        const id = route.split('/')[1]; main.innerHTML = renderSinglePost(id);
+      }
+      else if(route==='destinations') main.innerHTML = renderDestinations();
+      else if(route.startsWith('destination')) {
+        const id = route.split('/')[1]; main.innerHTML = renderDestinationPage(id);
+      }
+      else if(route==='guides') main.innerHTML = renderGuides();
+      else if(route.startsWith('guide')) {
+        const id = route.split('/')[1]; main.innerHTML = renderGuideProfile(id);
+      }
+      else if(route==='dashboard') main.innerHTML = renderDashboard();
+      else main.innerHTML = '<div class="card">Page not found</div>';
+      document.getElementById('year').innerText = new Date().getFullYear();
+    }
+
+    function renderHome(){
+      const featured = state.posts.slice(0,2).map(p=>`<div class="post-card card"><img class="post-thumb" src="${getImageForPost(p)}" alt=""><div><strong>${p.title}</strong><div class="post-meta">by ${p.author} • ${p.date}</div><p class="muted">${p.excerpt}</p><div style="margin-top:8px"><a href="#post/${p.id}" class="tag">Read</a> <span class="tag">${p.destination}</span></div></div></div>`).join('');
+      return `
+        <div>
+          <section class="card" style="margin-bottom:12px"> 
+            <h2 style="margin:0">Recent Posts</h2>
+            <div class="featured-list" style="margin-top:12px">${featured}</div>
+          </section>
+
+          <section class="card" style="margin-top:12px">
+            <h3 style="margin:0">Quick Browse</h3>
+            <div class="grid-3" style="margin-top:12px">${state.posts.map(p=>`<article class="card"><strong>${p.title}</strong><div class="muted" style="margin-top:6px">${p.excerpt}</div><div style="margin-top:8px"><a href="#post/${p.id}" class="tag">Read</a></div></article>`).join('')}</div>
+          </section>
+        </div>
+      `;
+    }
+
+    function getImageForPost(p){
+      // fallback to a nice unsplash image based on category
+      const m = p.content.match(/https:\/\/images.unsplash.com\/[^\s\"]+/);
+      return m? m[0] : 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200&q=60';
+    }
+
+    function renderBlogList(){
+      const filtered = filterAndSearch(state.posts);
+      return `
+        <div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h2 style="margin:0">All Posts</h2>
+              <button class="btn" onclick="openCreatePost()">+ New Post</button>
+            </div>
+            <div class="search" style="margin-top:12px">
+              <input placeholder="Search posts..." oninput="setQuery(this.value)" value="${escapeHtml(state.query)}">
+              <select onchange="setFilter(this.value)">
+                <option>All</option>
+                <option>Beaches</option>
+                <option>Food</option>
+                <option>Culture</option>
+              </select>
+            </div>
+
+            <div class="list" style="margin-top:12px">${filtered.map(p=>`<article class="card post-card"><img class="post-thumb" src="${getImageForPost(p)}"><div><strong style="font-size:16px">${p.title}</strong><div class="muted post-meta">by ${p.author} • ${p.date} • <span class="tag">${p.category}</span></div><p class="muted">${p.excerpt}</p><div style="margin-top:8px"><a href="#post/${p.id}" class="tag">Read more</a></div></div></article>`).join('')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSinglePost(id){
+      const p = state.posts.find(x=>x.id===id);
+      if(!p) return '<div class="card">Post not found</div>';
+      const comments = JSON.parse(localStorage.getItem('nk_comments_'+id) || '[]');
+      return `
+        <article class="card post-body">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">${p.title}</h2><div class="muted">by ${p.author} • ${p.date}</div></div><div><button class="btn" onclick="navigate('#blog')">Back</button></div></div>
+          <div style="margin-top:12px">${p.content}</div>
+          <div style="margin-top:10px" class="tags">${p.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+
+          <section style="margin-top:14px">
+            <h3>Comments</h3>
+            <div id="comments-${p.id}">${comments.map(c=>`<div class="comment"><strong>${escapeHtml(c.name)}</strong> <div class="muted" style="font-size:12px">${c.date}</div><div style="margin-top:6px">${escapeHtml(c.text)}</div></div>`).join('') || '<div class="muted">No comments yet — be the first!</div>'}</div>
+            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px"><input id="cname" placeholder="Your name" style="padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)"><textarea id="ctext" placeholder="Write a comment" style="padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)"></textarea><button class="btn" onclick="addComment('${p.id}')">Submit Comment</button></div>
+          </section>
+        </article>
+      `;
+    }
+
+    function renderDestinations(){
+      // group by destination
+      const dests = [...new Set(state.posts.map(p=>p.destination))];
+      return `
+        <div>
+          <div class="card"><h2 style="margin:0">Destinations</h2><p class="muted" style="margin:6px 0 0">Explore guides and posts for each place.</p></div>
+          <div style="margin-top:12px" class="grid-3">${dests.map(d=>`<div class="card"><strong>${d}</strong><div class="muted" style="margin-top:8px">${state.posts.filter(p=>p.destination===d).length} posts</div><div style="margin-top:10px"><a href="#destination/${encodeURIComponent(d)}" class="tag">View</a></div></div>`).join('')}</div>
+        </div>
+      `;
+    }
+
+    function renderDestinationPage(id){
+      const dec = decodeURIComponent(id);
+      const posts = state.posts.filter(p=>p.destination===dec);
+      return `<div><div class="card"><h2 style="margin:0">${dec}</h2><div class="muted" style="margin-top:6px">Local tips, places to eat and things to do.</div></div><div style="margin-top:12px" class="list">${posts.map(p=>`<article class="card post-card"><img class="post-thumb" src="${getImageForPost(p)}"><div><strong>${p.title}</strong><div class="muted">${p.excerpt}</div><div style="margin-top:8px"><a href="#post/${p.id}" class="tag">Read</a></div></div></article>`).join('')}</div><div class="card" style="margin-top:12px"><h3>Map</h3><iframe src="https://www.openstreetmap.org/export/embed.html?bbox=74.805%2C12.860%2C74.890%2C12.980&amp;layer=mapnik" style="width:100%;height:300px;border:0;border-radius:10px"></iframe></div></div>`;
+    }
+
+    function renderGuides(){
+      return `<div><div class="card"><h2 style="margin:0">Local Guides</h2><p class="muted" style="margin:6px 0 0">Connect with local experts for personalised tours.</p></div><div style="margin-top:12px" class="list">${state.guides.map(g=>`<div class="card guide"><div class="avatar">${g.name.split(' ').map(n=>n[0]).slice(0,2).join('')}</div><div style="flex:1"><strong>${g.name}</strong><div class="muted" style="margin-top:6px">${g.bio}</div><div style="margin-top:8px"><a href="#guide/${g.id}" class="tag">View profile</a></div></div></div>`).join('')}</div></div>`;
+    }
+
+    function renderGuideProfile(id){
+      const g = state.guides.find(x=>x.id===id);
+      if(!g) return '<div class="card">Guide not found</div>';
+      return `<div><div class="card"><div style="display:flex;gap:12px;align-items:center"><div class="avatar" style="width:96px;height:96px;border-radius:16px;font-size:28px">${g.name.split(' ').map(n=>n[0]).slice(0,2).join('')}</div><div><h2 style="margin:0">${g.name}</h2><div class="muted">${g.expertise.join(' • ')}</div><div style="margin-top:8px"><a class="tag" href="mailto:${g.email}">Contact</a></div></div></div></div><div style="margin-top:12px" class="card"><h3>About</h3><p class="muted">${g.bio}</p></div><div style="margin-top:12px" class="card"><h3>Posts by ${g.name}</h3>${g.posts.map(pid=>{const p = state.posts.find(x=>x.id===pid);return `<div style="margin-top:8px"><strong>${p.title}</strong><div class="muted">${p.excerpt}</div><div style="margin-top:6px"><a href="#post/${p.id}" class="tag">Read</a></div></div>`}).join('')}</div></div>`;
+    }
+
+    function renderDashboard(){
+      const totalUsers = 1234; // demo static
+      const totalPosts = state.posts.length;
+      const recent = state.posts.slice(0,5);
+      return `<div><div class="card"><h2 style="margin:0">Dashboard</h2><div class="muted" style="margin-top:6px">Overview of metrics</div></div><div style="margin-top:12px;display:grid;grid-template-columns:1fr 320px;gap:12px"><div class="card"><h3>Summary</h3><div style="display:flex;gap:12px;margin-top:12px"><div style="flex:1;padding:12px;background:rgba(255,255,255,0.02);border-radius:10px"><div class="muted">Total users</div><div style="font-size:20px;font-weight:800">${totalUsers}</div></div><div style="flex:1;padding:12px;background:rgba(255,255,255,0.02);border-radius:10px"><div class="muted">Total posts</div><div style="font-size:20px;font-weight:800">${totalPosts}</div></div></div><div style="margin-top:12px"><canvas id="chart"></canvas></div></div><aside class="card"><h3>Recent Posts</h3>${recent.map(p=>`<div style="margin-top:8px"><strong>${p.title}</strong><div class="muted">${p.date}</div></div>`).join('')}</aside></div></div>`;
+    }
+
+    // --- Actions ---
+    function setFilter(f){state.filter=f;render();}
+    function setQuery(q){state.query=q;render();}
+    function filterAndSearch(list){
+      return list.filter(p=>{
+        const byFilter = (state.filter==='All' || p.category===state.filter);
+        const q = state.query.trim().toLowerCase();
+        const byQuery = !q || (p.title+p.excerpt+ (p.tags||[]).join(' ')).toLowerCase().includes(q);
+        return byFilter && byQuery;
+      });
+    }
+
+    function addComment(postId){
+      const name = document.getElementById('cname').value.trim();
+      const text = document.getElementById('ctext').value.trim();
+      if(!name || !text) return alert('Please enter name and comment');
+      const key = 'nk_comments_'+postId;
+      const arr = JSON.parse(localStorage.getItem(key) || '[]');
+      arr.unshift({name,text,date:new Date().toLocaleString()});
+      localStorage.setItem(key, JSON.stringify(arr));
+      render();
+    }
+
+    function openCreatePost(){
+      // create a lightweight form overlay
+      const formHtml = `
+        <div class="card" style="position:fixed;inset:0;margin:auto;left:10px;right:10px;top:60px;bottom:60px;z-index:9999;padding:18px;overflow:auto;"> 
+          <h2>Create New Post</h2>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+            <input id="np-title" placeholder="Title" style="padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)">
+            <input id="np-author" placeholder="Author" style="padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)">
+            <input id="np-category" placeholder="Category" style="padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)">
+            <input id="np-destination" placeholder="Destination" style="padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)">
+            <textarea id="np-excerpt" placeholder="Short excerpt"></textarea>
+            <textarea id="np-content" placeholder="HTML content (you can include <img src='...' />)" style="min-height:120px"></textarea>
+            <div style="display:flex;gap:8px"><button class="btn" onclick="submitNewPost()">Publish</button><button class="btn secondary" onclick="closeOverlay()">Cancel</button></div>
+          </div>
+        </div>
+      `;
+      const div = document.createElement('div'); div.id='overlay'; div.innerHTML = formHtml; document.body.appendChild(div);
+    }
+    function closeOverlay(){const o=document.getElementById('overlay'); if(o) o.remove();}
+    function submitNewPost(){
+      const title = document.getElementById('np-title').value.trim();
+      const author = document.getElementById('np-author').value.trim() || 'Guest';
+      const category = document.getElementById('np-category').value.trim() || 'General';
+      const destination = document.getElementById('np-destination').value.trim() || 'Unknown';
+      const excerpt = document.getElementById('np-excerpt').value.trim() || '';
+      const content = document.getElementById('np-content').value.trim() || '';
+      if(!title || !content) return alert('Title and content required');
+      const id = 'p'+Date.now();
+      const p = {id,title,author,date:new Date().toLocaleDateString(),category,destination,excerpt,content,tags:[]};
+      state.posts.unshift(p); saveState(); closeOverlay(); navigate('#post/'+id); render();
+    }
+
+    function subscribeNews(){
+      const e = document.getElementById('newsletter-email').value.trim();
+      if(!e) return alert('Enter email');
+      const list = JSON.parse(localStorage.getItem('nk_news') || '[]');
+      if(!list.includes(e)) list.push(e);
+      localStorage.setItem('nk_news', JSON.stringify(list));
+      document.getElementById('newsletter-msg').innerText = 'Thanks — subscribed!';
+    }
+
+    // --- Helpers ---
+    function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+    // --- Chart setup for dashboard ---
+    function initChart(){
+      const ctx = document.getElementById('chart');
+      if(!ctx) return;
+      const labels = state.posts.slice(0,6).map(p=>p.title.slice(0,12));
+      const data = {labels, datasets:[{label:'Recent posts (sample)',data:state.posts.slice(0,6).map((_,i)=>Math.floor(Math.random()*40)+5)}]};
+      new Chart(ctx,{type:'bar',data,options:{responsive:true,plugins:{legend:{display:false}}}});
+    }
+
+    // --- Init ---
+    loadState();
+    highlightNav();
+    render();
+    // init chart after a short delay to allow DOM mount
+    setTimeout(initChart,400);
+
+  </script>
+</body>
+</html>
